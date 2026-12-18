@@ -126,7 +126,7 @@ const Row = ({ Icon, title, detail, end, onClick }: { Icon: () => ReactNode; tit
   );
 };
 
-// El panel es del chat del bot: al entrar a un bot se abre con ese bot, al volver a un workspace se cierra.
+// Si el panel del bot está abierto, sigue al bot actual y se cierra al salir de sus chats.
 export const useBotPanelFollowsRoute = () => {
   const workspaceId = useCurrentWorkspaceId();
   const workspaces = useQuery(workspacesQuery);
@@ -134,16 +134,11 @@ export const useBotPanelFollowsRoute = () => {
   const ref = workspaces.data?.find((workspace) => workspace.id === workspaceId)?.bot;
   const botId = ref && !isGroupRef(ref) ? ref : undefined;
   const isLoaded = workspaces.isSuccess;
-  // Al abrir el panel vuelve la última pestaña guardada; si era la del bot y aquí no hay bot, van las opciones.
-  const isStaleBotPanel = useSidePanelStore((state) => state.isOpen && state.surface === "bot" && isLoaded && !botId);
-  useEffect(() => {
-    if (isStaleBotPanel) useSidePanelStore.getState().setSurface("menu");
-  }, [isStaleBotPanel]);
   useEffect(() => {
     if (!isLoaded) return;
     const panel = useSidePanelStore.getState();
     if (botId) {
-      if (useBotPanelStore.getState().botId !== botId || panel.surface !== "bot" || !panel.isOpen) openBotPanel(botId);
+      if (panel.isOpen && panel.surface === "bot" && useBotPanelStore.getState().botId !== botId) openBotPanel(botId);
     } else if (panel.surface === "bot") {
       panel.setSurface("menu");
       panel.setOpen(false);

@@ -1,9 +1,9 @@
-import { type AnimationEvent, memo, useMemo, useState } from "react";
+import { type AnimationEvent, memo, useMemo } from "react";
 import { Mochi } from "@/components/mochi/mochi";
 import { renderMarkdown } from "./markdown/render-markdown";
 import { PermissionActions } from "./permission-actions";
 import { PERMISSION_MOCHI_PX } from "./thread-constants";
-import { EyeIcon, ShieldTickIcon, TaskChevron } from "./thread-icons";
+import { EyeIcon } from "./thread-icons";
 import type { ThreadPermission } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
 import { ShellCode } from "./shell-code";
@@ -50,10 +50,9 @@ const PlanCard = ({ permission, onChoose, enterClass, onAnimationEnd }: Permissi
 const homeShort = (path: string) => path.replace(/^\/home\/[^/]+/, "~");
 
 // Variante 3 of manual-20261209-1057: a terminal window. The folder and the risk in its bar, the description as a
-// comment, each step behind a $ and where the output goes; the answer sits in a bar below, and "always" hides in
-// Permitir's menu so it is not pressed by accident.
+// comment, each step behind a $ and where the output goes; the answer sits in a bar below. «Permitir siempre» is a
+// quiet button next to Permitir; Enter still only allows once.
 const BashPermission = ({ permission, onChoose, enterClass, onAnimationEnd }: PermissionCardProps & { enterClass: string; onAnimationEnd: (event: AnimationEvent) => void }) => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
   let steps = splitShellSteps(String(permission.input?.command ?? ""));
   let cwd = permission.cwd ? homeShort(permission.cwd) : "";
   const leadingCd = steps[0]?.match(/^cd\s+(.+)$/);
@@ -105,43 +104,20 @@ const BashPermission = ({ permission, onChoose, enterClass, onAnimationEnd }: Pe
         <button type="button" className="perm-btn is-quiet deny" data-choice="deny" title="Esc" onClick={() => choose("deny")}>
           Rechazar
         </button>
-        <div
-          className="perm-split"
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setIsMenuOpen(false);
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape" || !isMenuOpen) return;
-            // Esc closes the menu first; the dock's Esc would reject.
-            event.stopPropagation();
-            setIsMenuOpen(false);
-          }}
-        >
-          <button type="button" className="perm-btn is-primary allow" data-choice="allow" title="Enter" onClick={() => choose("allow")}>
-            Permitir
+        {permission.canAlwaysAllow ? (
+          <button
+            type="button"
+            className="perm-btn is-quiet always"
+            data-choice="always"
+            title={permission.alwaysLabel === "este comando exacto" ? "No vuelve a preguntar por este mismo comando en esta sesión" : permission.alwaysLabel ? `No vuelve a preguntar por los comandos que empiezan con ${permission.alwaysLabel} en esta sesión` : "No vuelve a preguntar en esta sesión"}
+            onClick={() => choose("always")}
+          >
+            Permitir siempre
           </button>
-          {permission.canAlwaysAllow ? (
-            <>
-              <button type="button" className="perm-btn is-primary perm-split-more" aria-label="Más formas de permitir" aria-haspopup="menu" aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
-                <TaskChevron />
-              </button>
-              {isMenuOpen ? (
-                <div className="perm-menu" role="menu">
-                  <button type="button" role="menuitem" className="always" data-choice="always" onClick={() => choose("always")}>
-                    <ShieldTickIcon />
-                    {permission.alwaysLabel ? (
-                      <span>
-                        Permitir siempre <code>{permission.alwaysLabel}</code> en esta sesión
-                      </span>
-                    ) : (
-                      <span>Permitir siempre en esta sesión</span>
-                    )}
-                  </button>
-                </div>
-              ) : null}
-            </>
-          ) : null}
-        </div>
+        ) : null}
+        <button type="button" className="perm-btn is-primary allow" data-choice="allow" title="Enter" onClick={() => choose("allow")}>
+          Permitir
+        </button>
       </div>
     </div>
   );

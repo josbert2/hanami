@@ -1,5 +1,5 @@
 import { CloseX } from "@/components/icons/close-x";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
   ATTACHMENT_TITLE_CHARS,
@@ -20,11 +20,48 @@ interface RemoveButtonProps {
   label: string;
 }
 
+// The chip leaves before it's removed: it fades and shrinks (opacity and transform only, so it holds 60 fps under the
+// glass composer). Then the store drops it and the chips after it slide over from where they were (FLIP, transform
+// only). With motion off the exit lasts 0 s and it goes at once.
+const removeWithExit = (button: HTMLElement, attachmentId: string) => {
+  const remove = () => useComposerStore.getState().removeAttachment(attachmentId);
+  const card = button.closest<HTMLElement>(".attachment");
+  if (!card || card.classList.contains("is-leaving")) return remove();
+  card.classList.add("is-leaving");
+  const slideSiblings = () => {
+    const siblings = [...(card.parentElement?.querySelectorAll<HTMLElement>(".attachment:not(.is-leaving)") ?? [])];
+    const before = new Map(siblings.map((sibling) => [sibling, sibling.getBoundingClientRect().left]));
+    remove();
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    requestAnimationFrame(() => {
+      for (const [sibling, left] of before) {
+        const dx = left - sibling.getBoundingClientRect().left;
+        if (sibling.isConnected && Math.abs(dx) > 1) sibling.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      }
+    });
+  };
+  const exits = card.getAnimations();
+  if (!exits.length) return slideSiblings();
+  void Promise.all(exits.map((animation) => animation.finished)).then(slideSiblings, slideSiblings);
+};
+
 const RemoveButton = ({ attachmentId, label }: RemoveButtonProps) => (
-  <button type="button" className="attachment-remove" data-remove-attachment={attachmentId} aria-label={label} onClick={() => useComposerStore.getState().removeAttachment(attachmentId)}>
+  <button type="button" className="attachment-remove" data-remove-attachment={attachmentId} aria-label={label} onClick={(event) => removeWithExit(event.currentTarget, attachmentId)}>
     <CloseX />
   </button>
 );
+
+// The thumbnail waits on a shimmering placeholder and fades in once the image has decoded, so a big image never pops in
+// half-drawn. A broken one keeps the still placeholder.
+const ThumbImage = ({ src, alt }: { src: string; alt: string }) => {
+  const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
+  const imageRef = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    const image = imageRef.current;
+    setState(image?.complete && image.naturalWidth > 0 ? "loaded" : "loading");
+  }, [src]);
+  return <img ref={imageRef} src={src} alt={alt} width={40} height={40} decoding="async" data-state={state} onLoad={() => setState("loaded")} onError={() => setState("failed")} />;
+};
 
 const PasteCard = ({ attachment }: { attachment: PasteAttachment }) => {
   const previewLines = attachment.text.split("\n").filter((line) => line.trim()).slice(0, PASTE_PREVIEW_LINES);
@@ -61,7 +98,7 @@ const QuoteCard = ({ attachment }: { attachment: QuoteAttachment }) => (
 const ReferenceCard = ({ attachment }: { attachment: ReferenceAttachment }) => (
   <div className="attachment is-image is-reference" data-attachment={attachment.id} title={`Referencia: ${attachment.reference.app} · ${attachment.reference.title}`}>
     <span className="attachment-thumb">
-      <img src={attachment.reference.thumbUrl} alt={attachment.reference.app} />
+      <ThumbImage src={attachment.reference.thumbUrl} alt={attachment.reference.app} />
       <span className="reference-tag">{attachment.reference.app}</span>
     </span>
     <span className="attachment-text">
@@ -98,7 +135,7 @@ const FileCard = ({ attachment }: { attachment: FileAttachment }) => {
     return (
       <div className={`attachment is-image${stateClass}`} data-attachment={attachment.id} title={attachment.name}>
         <span className="attachment-thumb" data-feature-zoom={attachment.status === "uploading" ? undefined : attachment.url}>
-          <img src={attachment.url} alt={attachment.name} />
+          <ThumbImage src={attachment.url} alt={attachment.name} />
           {ring}
         </span>
         {text}

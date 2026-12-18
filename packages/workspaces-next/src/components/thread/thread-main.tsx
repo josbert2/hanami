@@ -38,6 +38,7 @@ import { readCachedSession } from "./session-cache";
 import { SplitPaneHeader } from "./split-pane-header";
 import { agentsQuery, answerPermission, checkpointsQuery, sessionItemsQuery } from "./thread-queries";
 import { useThreadStore } from "./thread-store";
+import { useSessionTabsStore } from "./session-tabs-store";
 import type { Checkpoint, ThreadItem, TraceEntry } from "./thread-types";
 import { useThreadUiStore } from "./thread-ui-store";
 import { useViewRun } from "./use-view-run";
@@ -232,7 +233,8 @@ export const ThreadMain = ({ composer, island, sidePanel, splitPane, onNewWorksp
   const dockPermissions = (isSplit ? runPermissions : threadPermissions.filter((permission) => permission.workspaceId === workspaceId)).filter((permission) => !DOCK_HIDDEN_TOOLS.includes(permission.toolName));
   const isEmpty = isSessionLoaded && !items.some((item) => item.kind !== "usage") && !run && !hasStreaming;
   const session = sessions.data?.find((candidate) => candidate.sessionId === sessionId);
-  const title = session?.title ?? run?.title ?? "Nueva sesión";
+  const savedTabTitle = useSessionTabsStore((state) => state.tabs.find((tab) => tab.workspaceId === workspaceId && tab.sessionId === sessionId)?.title);
+  const title = session?.title ?? savedTabTitle ?? run?.title ?? "Nueva sesión";
 
   const choosePermission = useCallback((permissionId: string, choice: string) => void answerPermission(permissionId, { choice }), []);
   const submitAnswers = useCallback((permissionId: string, answers: Record<string, string>) => void answerPermission(permissionId, { choice: "answer", answers }), []);

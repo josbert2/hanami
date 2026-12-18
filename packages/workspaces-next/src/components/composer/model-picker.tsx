@@ -1,4 +1,6 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { apiRequest } from "@/api/client";
 import { createPortal } from "react-dom";
 import { AUTO_MODEL_OPTION, EFFORT_LABELS, PICKER_MENU_GAP_PX, PICKER_VIEWPORT_MARGIN_PX } from "./composer-constants";
 import { CheckIcon, ChevronIcon } from "./composer-icons";
@@ -12,7 +14,18 @@ import { modelLabel } from "@/components/thread/utils/auto-choice-label";
 const RECENTS_KEY = "lens-ws-next-model-recents";
 const FAVORITES_KEY = "lens-ws-next-model-favorites";
 const RECENTS_LIMIT = 3;
-const MENU_WIDTH_PX = 360;
+const MENU_WIDTH_PX = 440;
+
+// Codex (codex-run.mjs del servidor): sus modelos si tienes sesión de ChatGPT en el CLI; si no, el botón para entrar.
+interface CodexInfo {
+  loggedIn: boolean;
+  text: string;
+  models: Array<ComposerOption & { efforts: string[]; defaultEffort: string; description: string }>;
+}
+const codexQuery = { queryKey: ["codex"], queryFn: () => apiRequest<CodexInfo>("/codex"), staleTime: 600_000 };
+
+type Provider = "favoritos" | "claude" | "codex";
+const providerOf = (modelId: string): Provider => (modelId.startsWith("codex:") ? "codex" : "claude");
 
 interface RecentPick {
   model: string;
@@ -67,8 +80,19 @@ export const ModelPicker = ({ models, efforts, model, effort, usage, contextWind
   const [query, setQuery] = useState("");
   const [favorites, setFavorites] = useState<string[]>(() => readList<string>(FAVORITES_KEY));
   const [recents, setRecents] = useState<RecentPick[]>([]);
+  // Como T3 Chat: a la izquierda los proveedores (favoritos, Claude, Codex) y a la derecha sus modelos.
+  const [provider, setProvider] = useState<Provider>("claude");
 
-  const allModels = [AUTO_MODEL_OPTION, ...models];
+  const codex = useQuery(codexQuery);
+  const codexModels = codex.data?.models ?? [];
+  const login = useMutation({
+    mutationFn: () => apiRequest("/codex/login", { method: "POST" }),
+    // El navegador queda abierto para entrar; se vuelve a preguntar un rato después.
+    onSuccess: () => window.setTimeout(() => void codex.refetch(), 20_000),
+  });
+  const allModels = [AUTO_MODEL_OPTION, ...models, ...codexModels];
+  const isCodex = model.startsWith("codex:");
+  const shownEfforts = isCodex ? (codexModels.find((option) => option.id === model)?.efforts ?? efforts) : efforts;
   const labelOf = (modelId: string) => allModels.find((option) => option.id === modelId)?.label ?? modelId;
   const close = (returnFocus = false) => {
     setIsOpen(false);
@@ -78,6 +102,7 @@ export const ModelPicker = ({ models, efforts, model, effort, usage, contextWind
   };
   const open = () => {
     setRecents(readList<RecentPick>(RECENTS_KEY).filter((recent) => allModels.some((option) => option.id === recent.model)));
+    setProvider(providerOf(model));
     setIsOpen(true);
   };
   const pick = (next: RecentPick) => {
@@ -126,7 +151,9 @@ export const ModelPicker = ({ models, efforts, model, effort, usage, contextWind
   const words = query.trim().toLowerCase();
   const matches = (modelId: string) => !words || labelOf(modelId).toLowerCase().includes(words);
   const shownRecents = recents.filter((recent) => matches(recent.model));
-  const shownModels = allModels.filter((option) => matches(option.id)).toSorted((a, b) => Number(favorites.includes(b.id)) - Number(favorites.includes(a.id)));
+  const byFavorite = (a: ComposerOption, b: ComposerOption) => Number(favorites.includes(b.id)) - Number(favorites.includes(a.id));
+  const shownModels = [AUTO_MODEL_OPTION, ...models].filter((option) => matches(option.id)).toSorted(byFavorite);
+  const shownCodex = codexModels.filter((option) => matches(option.id)).toSorted(byFavorite);
 
   const rowButtons = () => [...(menuRef.current?.querySelectorAll<HTMLButtonElement>(".model-row") ?? [])];
   const onMenuKeyDown = (event: React.KeyboardEvent) => {
@@ -145,6 +172,25 @@ export const ModelPicker = ({ models, efforts, model, effort, usage, contextWind
   const share = (value: number) => `${Math.min(100, (value / contextWindow) * 100)}%`;
   const effortLabel = EFFORT_LABELS[effort] ?? effort;
 
+  const descriptionOf = (modelId: string) => describePickerOption("model", modelId).description ?? codexModels.find((option) => option.id === modelId)?.description ?? "";
+  const favoriteModels = allModels.filter((option) => favorites.includes(option.id));
+  const loginRow = codex.data && !codex.data.loggedIn ? (
+    <div className="model-line">
+      <button type="button" className="model-row" disabled={login.isPending} onClick={() => login.mutate()}>
+        <span className="picker-icon is-codex">{describePickerOption("model", "codex:").icon}</span>
+        <span className="model-text">
+          <span className="model-name">{login.isSuccess ? "Termina de entrar en el navegador…" : "Iniciar sesión en Codex"}</span>
+          <span className="model-desc">Con tu cuenta de ChatGPT; se abre el navegador</span>
+        </span>
+      </button>
+    </div>
+  ) : null;
+  const RAIL: Array<{ id: Provider; label: string; icon: React.ReactNode }> = [
+    { id: "favoritos", label: "Favoritos y recientes", icon: <StarIcon /> },
+    { id: "claude", label: "Claude", icon: describePickerOption("model", "claude-opus-5-5").icon },
+    { id: "codex", label: "Codex", icon: describePickerOption("model", "codex:").icon },
+  ];
+
   const row = (rowModel: string, rowEffort: string | null, key: string) => {
     const isCurrent = rowModel === model && (rowEffort === null || rowEffort === effort);
     const isFavorite = favorites.includes(rowModel);
@@ -152,9 +198,14 @@ export const ModelPicker = ({ models, efforts, model, effort, usage, contextWind
     return (
       <div className={isCurrent ? "model-line is-current" : "model-line"} key={key}>
         <button type="button" className="model-row" onClick={() => pick({ model: rowModel, effort: rowEffort ?? effort })}>
-          {detail.icon ? <span className="picker-icon">{detail.icon}</span> : null}
-          <span className="model-name">{labelOf(rowModel)}</span>
-          {rowEffort ? <span className="model-effort">{EFFORT_LABELS[rowEffort] ?? rowEffort}</span> : null}
+          {detail.icon ? <span className={`picker-icon is-${providerOf(rowModel)}`}>{detail.icon}</span> : null}
+          <span className="model-text">
+            <span className="model-title">
+              <span className="model-name">{labelOf(rowModel)}</span>
+              {rowEffort ? <span className="model-effort">{EFFORT_LABELS[rowEffort] ?? rowEffort}</span> : null}
+            </span>
+            {descriptionOf(rowModel) ? <span className="model-desc">{descriptionOf(rowModel)}</span> : null}
+          </span>
           {isCurrent ? <span className="model-check"><CheckIcon /></span> : null}
         </button>
         <button type="button" className={isFavorite ? "model-star is-on" : "model-star"} aria-label={isFavorite ? "Quitar de favoritos" : "Marcar como favorito"} aria-pressed={isFavorite} onClick={() => toggleFavorite(rowModel)}>
@@ -170,27 +221,50 @@ export const ModelPicker = ({ models, efforts, model, effort, usage, contextWind
         <SearchIcon />
         <input ref={searchRef} value={query} placeholder="Busca un modelo…" aria-label="Buscar modelo" spellCheck={false} autoComplete="off" onChange={(event) => setQuery(event.target.value)} />
       </label>
-      <div className="model-list">
-        {shownRecents.length ? (
-          <>
-            <div className="model-group">Recientes</div>
-            {shownRecents.map((recent) => row(recent.model, recent.effort, `recent-${recent.model}`))}
-          </>
-        ) : null}
-        {shownModels.length ? (
-          <>
-            <div className="model-group">Modelos</div>
-            {shownModels.map((option) => row(option.id, null, `model-${option.id}`))}
-          </>
-        ) : (
-          <div className="model-empty">Ningún modelo con ese nombre.</div>
-        )}
+      <div className="model-body">
+        <div className="model-rail" role="tablist" aria-label="Proveedor" aria-orientation="vertical">
+          {RAIL.map((entry) => (
+            <button key={entry.id} type="button" role="tab" className={`model-rail-btn is-${entry.id}`} aria-selected={!words && provider === entry.id} aria-label={entry.label} title={entry.label} onClick={() => { setProvider(entry.id); setQuery(""); }}>
+              {entry.icon}
+            </button>
+          ))}
+        </div>
+        <div className="model-list">
+          {words ? (
+            <>
+              {shownModels.length ? <div className="model-group">Claude</div> : null}
+              {shownModels.map((option) => row(option.id, null, `model-${option.id}`))}
+              {shownCodex.length ? <div className="model-group">Codex</div> : null}
+              {shownCodex.map((option) => row(option.id, null, `codex-${option.id}`))}
+              {!shownModels.length && !shownCodex.length ? <div className="model-empty">Ningún modelo con ese nombre.</div> : null}
+            </>
+          ) : provider === "favoritos" ? (
+            <>
+              {shownRecents.length ? <div className="model-group">Recientes</div> : null}
+              {shownRecents.map((recent) => row(recent.model, recent.effort, `recent-${recent.model}`))}
+              <div className="model-group">Favoritos</div>
+              {favoriteModels.length ? favoriteModels.map((option) => row(option.id, null, `fav-${option.id}`)) : <div className="model-empty">Marca con la estrella los modelos que más usas.</div>}
+            </>
+          ) : provider === "claude" ? (
+            <>
+              <div className="model-group">Claude</div>
+              {shownModels.map((option) => row(option.id, null, `model-${option.id}`))}
+            </>
+          ) : (
+            <>
+              <div className="model-group">Codex</div>
+              {shownCodex.map((option) => row(option.id, null, `codex-${option.id}`))}
+              {loginRow}
+              {codex.isLoading ? <div className="model-empty">Buscando los modelos de Codex…</div> : null}
+            </>
+          )}
+        </div>
       </div>
-      {efforts.length ? (
+      {shownEfforts.length ? (
         <div className="model-section">
           <div className="model-group">Esfuerzo · {labelOf(model)}</div>
           <div className="model-efforts" role="radiogroup" aria-label="Esfuerzo">
-            {efforts.map((option) => (
+            {shownEfforts.map((option) => (
               <button type="button" key={option} role="radio" aria-checked={option === effort} title={describePickerOption("effort", option).description} onClick={() => pickEffort(option)}>
                 {EFFORT_LABELS[option] ?? option}
               </button>

@@ -4,7 +4,7 @@ import { markdownHtml } from "../markdown/markdown-html";
 import { freezeCandidates, liveFreeze } from "./stream-registry";
 import { streamStops } from "./stream-stops";
 
-const SKIPPED_WORD_HOSTS = ".source-chip, .url-pill, .url-pill-copy, .source-icon, .file-chip, .file-chip-copy, .local-file";
+const SKIPPED_WORD_HOSTS = ".source-chip, .url-pill, .url-pill-copy, .source-icon, .file-chip, .file-chip-copy, .local-file, .local-file-copy";
 // A blank line before a block that can't belong to the one above: not a list item, quote, table, heading, rule or fence.
 const SAFE_BREAK = /\n\n(?=[^\s>|*+\-\d#`_])/g;
 // The lines render-markdown opens and closes code blocks on.

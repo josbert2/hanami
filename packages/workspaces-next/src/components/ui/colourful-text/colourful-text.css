@@ -1,0 +1,34 @@
+/* ColourfulText: see colourful-text.tsx. Same lightness on every stop so no part of the word shouts; the gradient
+   repeats its first stop at the end and is twice as wide as the word, so the flow loops without a seam. */
+.colourful-text {
+  --ct-l: 0.82; --ct-c: 0.13;
+  display: inline-block;
+  white-space: pre;
+  color: transparent;
+  background-image: linear-gradient(90deg,
+    oklch(var(--ct-l) var(--ct-c) 300), oklch(var(--ct-l) var(--ct-c) 350), oklch(var(--ct-l) var(--ct-c) 40),
+    oklch(var(--ct-l) var(--ct-c) 200), oklch(var(--ct-l) var(--ct-c) 260), oklch(var(--ct-l) var(--ct-c) 300));
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: ct-entra 520ms cubic-bezier(.2, .8, .2, 1) both, ct-flujo var(--ct-duration) linear infinite;
+}
+:root[data-scheme="light"] .colourful-text { --ct-l: 0.6; --ct-c: 0.16; }
+.colourful-text:hover { animation-play-state: running, paused; }
+@keyframes ct-flujo { to { background-position: -200% 0; } }
+/* Sweeps in left to right behind a soft edge. */
+@keyframes ct-entra {
+  from { -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 60%); mask-image: linear-gradient(90deg, #000 40%, transparent 60%); -webkit-mask-size: 250% 100%; mask-size: 250% 100%; -webkit-mask-position: 100% 0; mask-position: 100% 0; filter: blur(2px); }
+  to { -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 60%); mask-image: linear-gradient(90deg, #000 40%, transparent 60%); -webkit-mask-size: 250% 100%; mask-size: 250% 100%; -webkit-mask-position: 0 0; mask-position: 0 0; filter: blur(0); }
+}
+/* «Movimiento» off in Settings cuts every animation to 0s with !important; the flow is the point of the word, so it stays. */
+:root:root:root[data-pref-motion="off"] .colourful-text {
+  animation-duration: 520ms, var(--ct-duration) !important;
+  animation-iteration-count: 1, infinite !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .colourful-text { animation: none; }
+}
+@media (forced-colors: active) {
+  .colourful-text { animation: none; background: none; color: CanvasText; }
+}

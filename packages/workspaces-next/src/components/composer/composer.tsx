@@ -8,6 +8,7 @@ import { useRunsStore } from "@/live/runs-store";
 import { addComposerFiles, addPastedText } from "./add-files";
 import { AttachmentList } from "./attachment-list";
 import { BranchChip } from "./branch-chip";
+import { WorkflowActivo } from "./workflow-activo";
 import { CodeSearchChip } from "@/components/code-search/code-search-chip";
 import { CiteButton } from "./cite-button";
 import { COMPACT_SUGGEST_PERCENT, COMPACT_SUGGEST_TOKENS, DEFAULT_CONTEXT_WINDOW_TOKENS, DEFAULT_RUN_MODE, FLAGSHIP_MODEL, MENU_CLOSE_AFTER_BLUR_MS, QUICK_ACTIONS } from "./composer-constants";
@@ -16,11 +17,13 @@ import { PotetoSuggestionCard } from "./poteto-suggestion";
 import { VerifyChip } from "./verify-chip";
 import { continueInNewSession } from "./utils/continue-in-new-session";
 import { ComposerMenu } from "./composer-menu";
+import { ColeccionActiva } from "./coleccion-activa";
 import { reconnectLiveNow } from "@/live/live-events";
 import { ComposerNotices } from "./composer-notices";
 import { agentLibraryQuery, composerConfigQuery, composerWorkspaceQuery, patchWorkspace } from "./composer-queries";
 import { stopRun } from "@/api/stop-run";
 import { ComposerQueue } from "./composer-queue";
+import { WorkflowStepper } from "./workflow-stepper";
 import { QueueModeMenu } from "./queue-mode-menu";
 import { busySendOf, composerActions, useComposerStore } from "./composer-store";
 import type { ComposerNotice, ComposerSettingKey, ComposerSettings, ComposerWorkspace, ContextUsage, MenuRow, QueueItem, SentRun } from "./composer-types";
@@ -313,6 +316,7 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
       />
       <QuickActions actions={isBunker ? BUNKER_QUICK_ACTIONS : QUICK_ACTIONS} isHidden={Boolean(run) || isBot} onPick={(prompt) => void actions.sendPrompt(prompt)} />
       <ComposerNotices notices={notices} onAction={onNoticeAction} onDismiss={(noticeId) => (noticeId === "bot" ? setBotResult(null) : noticeId === "compact" && viewKey && composerActions().dismissCompact(viewKey))} />
+      <WorkflowStepper sessionId={sessionId ?? null} />
       {/* Last, so its tab sits right on the composer's top edge. */}
       <PotetoSuggestionCard workspaceId={workspaceId} sessionId={sessionId ?? null} />
       {/* The shell: a darker tray that holds the lit card and the strip under it (Claude's composer contrast). */}
@@ -329,6 +333,8 @@ export const Composer = ({ workspaceId, sessionId, runId, sessionPrompts = EMPTY
             {isBot ? null : <ImprovePromptButton workspaceId={workspaceId} text={text} onReplace={setPromptText} />}
           </div>
           <AttachmentList />
+          <ColeccionActiva workspaceId={workspaceId} text={text} />
+          <WorkflowActivo text={text} />
           <label className="visually-hidden" htmlFor={PROMPT_ELEMENT_ID}>
             Mensaje para Claude
           </label>

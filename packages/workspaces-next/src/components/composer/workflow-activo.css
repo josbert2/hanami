@@ -1,0 +1,6 @@
+.workflow-activo { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 12px 16px 0; font-size: 13px; line-height: 21px; animation: workflow-activo-entra 260ms cubic-bezier(.2, .8, .2, 1); }
+.workflow-activo-badge { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; background: rgb(255 128 181 / 0.14); color: rgb(255 128 181); font-size: 12px; font-weight: 600; }
+.workflow-activo > b { flex: none; font-weight: 600; }
+.workflow-activo-steps { min-width: 0; overflow: hidden; color: var(--dim); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes workflow-activo-entra { from { opacity: 0; transform: translateY(3px); filter: blur(3px); } }
+@media (prefers-reduced-motion: reduce) { .workflow-activo { animation: none; } }

@@ -38,7 +38,8 @@ import { linkIcon, linkPreview, linkQr } from "./links-preview.mjs";
 import { writeListsToRepos } from "./listas.mjs";
 import { codeSearchServer, searchCode } from "./code-search.mjs";
 import { PIZARRA_RULES, PizarraError, createPizarra, deletePizarra, listPizarras, pizarraServer, readPizarra, savePizarra } from "./pizarra.mjs";
-import { planUsage } from "./plan-usage.mjs";
+import { planUsage, claudeUsage } from "./plan-usage.mjs";
+import { accountEntries, createAccount, removeAccount, selectAccount, selectedAccountDir, selectedAccountEnv } from "./claude-accounts.mjs";
 import { botPrompts, lookAroundPrompt, scheduledAutomationPrompt, syncBotPrompts, tidyMemoryPrompt } from "./bot-prompts.mjs";
 import { roomServer } from "./bot-room.mjs";
 import { botLevels, createTeam as createBotTeam, directorPlanPrompt, directorReviewPrompt, finishTeamRun, leadOf, listTeamTasks, listTeams as listBotTeams, memberPrompt, newTeamTask, parseTeamPlan, removeTeam as removeBotTeam, saveTeamTask, taskMembers, teamTaskPrompt, updateTeam as updateBotTeam } from "./bot-equipos.mjs";
@@ -49,6 +50,7 @@ import { finishOwnLogin } from "./mcp-oauth.mjs";
 import { listRefero, readRefero } from "./refero.mjs";
 import { addBotConnector, automationSchedule, botConnectorServer, linkBotToProject, relinkBotProjects, botAvatarPath, createBotHook, listBotHooks, receiveHookCall, removeBotHook, rotateBotHook, updateBotHook, botFiles, botMcpServers, createBot, createBotGroup, draftFromLink, listBotConnectors, listBotGroups, listBots, patchBot, readBotFile, reorderBots, removeBot, removeBotConnector, removeBotGroup, roomMarkdown, updateBot, updateBotGroup, writeBotFile } from "./bots.mjs";
 import { renderWinkfold } from "./winkfold.mjs";
+import { codexLoginStatus, codexModels, isCodexModel, runCodexTurn, startCodexLogin } from "./codex-run.mjs";
 import { appUpdateStatus, clearAppUpdate, startAppUpdate, startAppUpdateSimulation } from "./app-update.mjs";
 import { changeSyncPassword, checkSync, sendShares, syncArtefactos, syncLinks, shareUploadLink, phoneLoginCode, configureSync, finishWebLogin, flushSync, loginSync, startWebLogin, logoutSync, revokeDevice, setWorkspaceFolder, startSync, syncDevices, syncNow, syncSession, syncStatus } from "./sync.mjs";
 import { TAB_CATEGORIES, addTabs, classifyVideo, deleteTab, editTab, listTabs, previewTab } from "./tabs.mjs";
@@ -146,6 +148,7 @@ import { SkillsError, activeSkillIds, downloadMobbinSkills, listSkillLibrary, li
 import { UnderstandError, mapStatus, openMap, understandDiffPrompt } from "./understand.mjs";
 import { buildGrafo, GrafoError, grafoDatos, grafoHtml, grafoState } from "./grafo.mjs";
 import { buildImprovePrompt, cleanImprovedPrompt } from "./improve-prompt.mjs";
+import { WORKFLOW_PATTERN, WorkflowError, createWorkflowEngine, deleteWorkflow, listWorkflows, saveWorkflow, workflowCommands } from "./workflows.mjs";
 import { ARTEFACTOS_RULES, ArtefactoError, artefactoFuente, artefactosServer, deleteArtefacto, getArtefacto, listArtefactos, renderArtefacto, setPublicado } from "./artefactos.mjs";
 import { KB_RULES, KbError, kbSyncPrompt, createArticle, deleteArticle, getArticle, getArticleMarkdown, importLearned, listArticles, llmsTxt, saveArticle, writeLlmsTxt } from "./kb.mjs";
 import { StudioError, changesPrompt, createStudio, importMockup, resumeIntro, switchStudioSession, deletePalette, deleteStudio, searchGroupIcons, getStudio, implementPrompt, linkStudioSession, listIconSets, listPalettes, listStudios, projectPalette, savePalette, snapshotStudio, studioFile, restoreStudioVersion, settleSnapshot, stageSnapshot, studioAssetBase, studioSessionIds, studioDirectoryOf, updateStudio } from "./studio.mjs";
@@ -987,12 +990,12 @@ const deliverBotHook = ({ hookId, key, deliveryId, body, test }) => {
   return { ...result, run: liveRun };
 };
 
-const runBotAutomation = (bot, automation) => {
+const runBotAutomation = (bot, automation, { unattended = false } = {}) => {
   const run = botAutomationRun(automation);
   if (!run) throw new HttpError(400, "Esa automatización no se puede correr a mano");
   const workspace = findWorkspace(botWorkspace(bot));
   if (!workspace) throw new HttpError(404, "No encontré el workspace del bot");
-  const liveRun = startRun({ workspace, sessionId: null, text: run.prompt(bot, automation), images: [], model: readSettings().botRoutineModel || undefined, access: run.access, source: "bot" });
+  const liveRun = startRun({ workspace, sessionId: null, text: run.prompt(bot, automation), images: [], model: readSettings().botRoutineModel || undefined, access: run.access, source: "bot", unattended });
   // Ordenar la memoria es justamente mover líneas de MEMORY.md a memory/: esa corrida no se vigila.
   if (automation.kind === "memory") liveRun.memory = null;
   updateBot(bot.id, { automations: (listBots().find((entry) => entry.id === bot.id)?.automations ?? []).map((entry) => (entry.id === automation.id ? { ...entry, lastRunAt: Date.now() } : entry)) });
@@ -1032,7 +1035,7 @@ const runDueBotAutomations = () => {
       // Una por turno, solo si su hora llegó con el servidor prendido y hace menos de 6 horas.
       if ((automation.lastRunAt ?? 0) >= slot || slot < SERVER_STARTED_AT || now - slot > BOT_AUTOMATION_LATE_MS) continue;
       try {
-        runBotAutomation(bot, automation);
+        runBotAutomation(bot, automation, { unattended: true });
       } catch (error) {
         console.error(`Bot ${bot.id}: no pude correr «${automation.name}»:`, error);
       }
@@ -2215,15 +2218,70 @@ const commandPrefix = (command) => {
 // An MCP tool is allowed for its whole server (mcp__chrome-devtools__): its tools come one after another (new_page,
 // click, take_screenshot…), and asking for each one made «Permitir siempre» look like it did nothing.
 const mcpServerKey = (toolName) => /^mcp__.+?__/.exec(toolName)?.[0] ?? toolName;
-const alwaysKeyOf = (toolName, input) => (toolName === "Bash" ? (commandPrefix(input?.command) ? `Bash:${commandPrefix(input.command)}` : null) : toolName.startsWith("mcp__") ? mcpServerKey(toolName) : toolName);
+// A chain (`git fetch && git log; echo`) splits on the &&, ||, ; and | that sit outside quotes. null when it has
+// anything the split can't follow: subshells, substitutions, redirects, an unclosed quote.
+const splitChain = (command) => {
+  const steps = [];
+  let current = "";
+  let quote = null;
+  const text = String(command ?? "");
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (quote) {
+      current += char;
+      if (char === quote) quote = null;
+      continue;
+    }
+    if (char === "'" || char === '"') {
+      quote = char;
+      current += char;
+      continue;
+    }
+    const pair = text.slice(index, index + 2);
+    if (pair === "&&" || pair === "||") {
+      steps.push(current);
+      current = "";
+      index++;
+      continue;
+    }
+    if (char === ";" || char === "|" || char === "\n") {
+      steps.push(current);
+      current = "";
+      continue;
+    }
+    if (/[`$<>(){}&\r]/.test(char)) return null;
+    current += char;
+  }
+  if (quote) return null;
+  steps.push(current);
+  return steps.map((step) => step.trim()).filter(Boolean);
+};
+// What «siempre» remembers. Bash: its prefix; a chain whose every step has one, each prefix (the chain runs alone when
+// all of them are allowed); anything else (ssh, a subshell, a redirect), that exact command and nothing more.
+const alwaysKeysOf = (toolName, input) => {
+  if (toolName !== "Bash") return [toolName.startsWith("mcp__") ? mcpServerKey(toolName) : toolName];
+  const command = String(input?.command ?? "").trim();
+  if (!command) return [];
+  const prefix = commandPrefix(command);
+  if (prefix) return [`Bash:${prefix}`];
+  const prefixes = splitChain(command)?.map(commandPrefix);
+  if (prefixes?.length && prefixes.every(Boolean)) return [...new Set(prefixes)].map((stepPrefix) => `Bash:${stepPrefix}`);
+  return [`Bash=${command}`];
+};
+// The card names what «siempre» covers: the prefixes, or «este comando exacto».
+const alwaysLabelOf = (toolName, input) => {
+  if (toolName !== "Bash") return undefined;
+  const keys = alwaysKeysOf(toolName, input);
+  return keys[0]?.startsWith("Bash=") ? "este comando exacto" : keys.map((key) => key.slice("Bash:".length)).join(", ") || undefined;
+};
 const isAlwaysAllowed = (liveRun, toolName, input) => {
-  const key = alwaysKeyOf(toolName, input);
-  return Boolean(key) && sessionKeysOf(liveRun).some((sessionKey) => alwaysAllowedTools.get(sessionKey)?.has(key));
+  const keys = alwaysKeysOf(toolName, input);
+  return keys.length > 0 && sessionKeysOf(liveRun).some((sessionKey) => keys.every((key) => alwaysAllowedTools.get(sessionKey)?.has(key)));
 };
 const allowAlways = (liveRun, toolName, input) => {
-  const key = alwaysKeyOf(toolName, input);
-  if (!key) return;
-  for (const sessionKey of sessionKeysOf(liveRun)) alwaysAllowedTools.set(sessionKey, new Set([...(alwaysAllowedTools.get(sessionKey) ?? []), key]));
+  const keys = alwaysKeysOf(toolName, input);
+  if (!keys.length) return;
+  for (const sessionKey of sessionKeysOf(liveRun)) alwaysAllowedTools.set(sessionKey, new Set([...(alwaysAllowedTools.get(sessionKey) ?? []), ...keys]));
 };
 
 const askPermission = (liveRun) => async (toolName, input, { signal, suggestions }) => {
@@ -2231,6 +2289,11 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
   if (toolName.startsWith("mcp__pedidos__") || toolName.startsWith("mcp__tareas__") || toolName.startsWith("mcp__credenciales__") || toolName.startsWith("mcp__pizarra__") || toolName.startsWith("mcp__sala__")) return { behavior: "allow", updatedInput: input };
   if (isStudioSafe(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
   if (!ASK_EVERY_TIME.has(toolName) && isAlwaysAllowed(liveRun, toolName, input)) return { behavior: "allow", updatedInput: input };
+  // Una rutina por horario nunca se queda esperando: once bots trabados desde el domingo a las 23:00 pidiendo permiso
+  // para leer sus chats llenaban la pantalla de tarjetas. Lo que no tiene permitido se le niega y sigue sin eso.
+  if (liveRun.unattended) {
+    return { behavior: "deny", message: "Es una rutina que corre sola, sin nadie mirando: no hay permisos para esto. Sigue sin eso, con lo que ya tienes y lo que puedes leer y editar en tu carpeta, y termina." };
+  }
   const permissionId = randomUUID();
   const isQuestion = toolName === "AskUserQuestion";
   const waitingActivity = isQuestion ? "Te hizo una pregunta" : `Necesita permiso: ${toolName}`;
@@ -2246,8 +2309,8 @@ const askPermission = (liveRun) => async (toolName, input, { signal, suggestions
       toolName,
       summary: describeTool(toolName, input),
       input,
-      canAlwaysAllow: !ASK_EVERY_TIME.has(toolName) && Boolean(alwaysKeyOf(toolName, input)),
-      ...(toolName === "Bash" && commandPrefix(input?.command) ? { alwaysLabel: commandPrefix(input.command) } : {}),
+      canAlwaysAllow: !ASK_EVERY_TIME.has(toolName) && alwaysKeysOf(toolName, input).length > 0,
+      ...(alwaysLabelOf(toolName, input) ? { alwaysLabel: alwaysLabelOf(toolName, input) } : {}),
     };
     // The payload stays with the pending entry so a page that (re)connects gets it in "hello": otherwise the run
     // says "espera tu permiso" and there's no card to answer.
@@ -2578,7 +2641,7 @@ const linkStudioWhenKnown = (studioId, liveRun) => {
   }, STUDIO_LINK_POLL_MS);
 };
 
-const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effort, access, source, mode, autoMode, studioDirectory, team: agentTeam, extraDirectories = [] }) => {
+const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effort, access, source, mode, autoMode, studioDirectory, team: agentTeam, extraDirectories = [], unattended = false }) => {
   // Archived for being idle, it comes back as soon as something runs in it (one archived by hand stays put).
   if (workspace.archived && workspace.autoArchived) {
     const workspaces = readWorkspaces();
@@ -2614,7 +2677,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     (liveRun) => liveRun.workspaceId === workspace.id && sessionId && liveRun.sessionId === sessionId,
   );
   if (busyRun) throw new HttpError(409, "Esa sesión ya está trabajando");
-  const notReady = profileReadyError();
+  const notReady = selectedAccountDir() ? null : profileReadyError();
   if (notReady) throw new HttpError(409, notReady);
   const accessMode = ACCESS_MODES[access] ?? ACCESS_MODES[workspace.access] ?? ACCESS_MODES.ask;
   const abortController = new AbortController();
@@ -2628,6 +2691,8 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     activity: "Leyendo tu pedido",
     startedAt: Date.now(),
     source: source ?? "user",
+    // Rutina de un bot que salió sola por su horario: nadie está mirando, así que no pide permisos (ver askPermission).
+    unattended,
     model: model || workspace.model,
     changes: new Map(),
     abortController,
@@ -2714,7 +2779,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
                 const botModel = findWorkspace(bot.workspaceId ?? "")?.model;
                 return botModel && botModel !== AUTO_MODEL ? botModel : undefined;
               },
-              envOf: () => ({ ...process.env, LENS_WORKSPACES: "1", ...contextEnv(), ...profileEnv() }),
+              envOf: () => ({ ...process.env, LENS_WORKSPACES: "1", ...contextEnv(), ...profileEnv(), ...selectedAccountEnv() }),
               signal: abortController.signal,
               onTurn: (bot, step) => setRunState(runRef.current, "working", step === "start" ? `${bot.name} está escribiendo` : "Moderando la sala"),
             }),
@@ -2765,7 +2830,7 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
     // Tells the user's hooks they run inside Workspaces, so the Agentation "escuchar" Stop hook (which waits hours
     // for annotations in a terminal session) exits at once: here the bridge already brings annotations in.
     // The active profile's Claude account (its own config folder) when it isn't the main one.
-    env: { ...process.env, LENS_WORKSPACES: "1", ...contextEnv(), ...profileEnv(), ...(agentTeam ? { AGENTATION_AGENT_NAME: teamAgentNameFor(workspace, agentTeam.number) } : {}) },
+    env: { ...process.env, LENS_WORKSPACES: "1", ...contextEnv(), ...profileEnv(), ...selectedAccountEnv(), ...(agentTeam ? { AGENTATION_AGENT_NAME: teamAgentNameFor(workspace, agentTeam.number) } : {}) },
     systemPrompt: {
       type: "preset",
       preset: "claude_code",
@@ -2789,8 +2854,23 @@ const startRun = ({ workspace, sessionId, text, images, model: pickedModel, effo
       if (checkpoint) broadcast({ type: "checkpoint", runId: liveRun.id, checkpoint });
     });
 
+  // Codex: corre en `codex exec` (codex-run.mjs), sin sesión precalentada ni correcciones a mitad de corrida.
+  if (isCodexModel(options.model)) {
+    (async () => {
+      try {
+        await checkpointTaken;
+        const turn = runCodexTurn({ cwd: workspace.path, model: options.model, effort: EFFORTS.includes(effort) ? effort : workspace.effort, access: ACCESS_MODES[access] ? access : workspace.access, prompt: sdkText, chatId: sessionId ?? null, instructions: options.systemPrompt.append ?? "", mcpServers: options.mcpServers, images: (images ?? []).filter((image) => IMAGE_TYPES.has(image.mediaType) && typeof image.data === "string"), addDirs: options.additionalDirectories ?? [], signal: abortController.signal });
+        for await (const message of turn) handleRunMessage(liveRun, message);
+        endRun(liveRun, "finished");
+      } catch (error) {
+        failRun(liveRun, error);
+      }
+    })();
+    return liveRun;
+  }
+
   if (readSettings().warmSessions) {
-    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, sandbox: Boolean(options.sandbox), budget: options.maxBudgetUsd ?? 0, agents: options.agents, skills: options.skills ?? null, plugins: options.plugins ?? null, append: options.systemPrompt.append, env: { ...contextEnv(), ...profileEnv() }, denied: options.managedSettings?.deniedMcpServers ?? [], chrome: isChromeOn });
+    const warmKey = JSON.stringify({ cwd: options.cwd, model: options.model, effort: options.effort, permissionMode: options.permissionMode, sandbox: Boolean(options.sandbox), budget: options.maxBudgetUsd ?? 0, agents: options.agents, skills: options.skills ?? null, plugins: options.plugins ?? null, append: options.systemPrompt.append, env: { ...contextEnv(), ...profileEnv(), ...selectedAccountEnv() }, denied: options.managedSettings?.deniedMcpServers ?? [], chrome: isChromeOn });
     const warm = sessionId ? warmBySession.get(sessionId) : null;
     if (warm && warm.key === warmKey && warm.runRef.current?.ended !== false) {
       clearTimeout(warm.idleTimer);
@@ -2900,6 +2980,14 @@ const waitForFreeFile = async (liveRun, toolName, input) => {
   if (!liveRun.changes.has(filePath)) liveRun.changes.set(filePath, { add: 0, del: 0 });
 };
 
+// Workflows (workflows.mjs): «/workflow:<id> tarea» corre una cadena de pasos en la misma sesión.
+const workflowEngine = createWorkflowEngine({
+  startRun: (options) => startRun(options),
+  findWorkspace: (workspaceId) => findWorkspace(workspaceId),
+  broadcast: (event) => broadcast(event),
+  stopRun: (runId) => runs.get(runId)?.abortController.abort(),
+});
+
 const endRun = (liveRun, finalState) => {
   if (liveRun.ended) return;
   liveRun.ended = true;
@@ -2986,6 +3074,11 @@ const endRun = (liveRun, finalState) => {
       void finishLensFollow(lensFollow, finalState);
     }
     team.onRunEnded(liveRun, finalState);
+    try {
+      workflowEngine.onRunEnded(liveRun, finalState);
+    } catch (error) {
+      console.warn("[workflows] no pude seguir el workflow:", error.message);
+    }
     if (!liveRun.team && finalState !== "stopped") setTimeout(() => void continueQueuedPedidos(liveRun.workspaceId).catch(() => {}), 1500);
     void flushSync();
     const offer = finalState === "finished" && liveRun.agentsUsed?.size ? offerTraining({ runId: liveRun.id, sessionId: liveRun.sessionId, workspaceId: liveRun.workspaceId, agentIds: [...liveRun.agentsUsed] }) : null;
@@ -3225,7 +3318,7 @@ const listCommands = (workspace) => {
       if (existsSync(skillFile)) commands.set(entry, { name: entry, description: readDescription(skillFile), source: `Skill · ${source}` });
     }
   }
-  return [...commands.values()].sort((first, second) => first.name.localeCompare(second.name));
+  return [...workflowCommands(), ...[...commands.values()].sort((first, second) => first.name.localeCompare(second.name))];
 };
 
 const safeReaddir = (directory) => {
@@ -3772,14 +3865,14 @@ const workspaceSummary = async (workspace) => ({
 });
 
 // Side questions ("/btw") on a session: read-only, never saved (btw.mjs).
-const btw = createBtw({ query, env: () => ({ ...process.env, ...profileEnv() }), log: (level, text) => console[level === "warn" ? "warn" : "log"](`[btw] ${text}`) });
+const btw = createBtw({ query, env: () => ({ ...process.env, ...profileEnv(), ...selectedAccountEnv() }), log: (level, text) => console[level === "warn" ? "warn" : "log"](`[btw] ${text}`) });
 
 // One quick answer from Claude (Haiku, no tools, none of the user's settings or hooks): labels and summaries.
 const askClaudeOnce = async (prompt, model = "claude-haiku-4-5") => {
   let answer = "";
   for await (const message of query({
     prompt,
-    options: { model, maxTurns: 1, allowedTools: [], settingSources: [], env: { ...process.env, ...profileEnv() } },
+    options: { model, maxTurns: 1, allowedTools: [], settingSources: [], env: { ...process.env, ...profileEnv(), ...selectedAccountEnv() } },
   })) {
     if (message.type === "result") answer = message.result ?? "";
   }
@@ -5266,6 +5359,13 @@ const route = async (request, response) => {
     return sendJson(response, 200, { path: filePath, displayPath: tildePath(filePath), name: fileName });
   }
 
+  // Codex: si hay sesión de ChatGPT y qué modelos ofrece (para el selector), e iniciar sesión (abre el navegador).
+  if (parts[1] === "codex" && !parts[2] && method === "GET") {
+    const login = await codexLoginStatus();
+    return sendJson(response, 200, { ...login, models: login.loggedIn ? await codexModels() : [] });
+  }
+  if (parts[1] === "codex" && parts[2] === "login" && method === "POST") return sendJson(response, 200, startCodexLogin());
+
   if (parts[1] === "config" && method === "GET") {
     return sendJson(response, 200, {
       models: MODELS,
@@ -5894,6 +5994,46 @@ const route = async (request, response) => {
   // Base de conocimiento (kb.mjs): la lista, llms.txt para los agentes, cada artículo (JSON o su .md con ?md=1), y
   // traer lo anotado en los APRENDIDO.md del Director como «problemas resueltos».
   // Artefactos (artefactos.mjs): la lista, cada uno con sus versiones, su fuente y su página para el iframe.
+  // Workflows: GET/POST /api/workflows, PUT/DELETE /api/workflows/<id>; corridas en /api/workflow-runs[?sessionId=]
+  // y POST /api/workflow-runs/<id>/<pause|resume|skip|stop|retry|restart>.
+  if (parts[1] === "workflows") {
+    try {
+      const id = decodeURIComponent(parts[2] ?? "");
+      if (!id && method === "GET") return sendJson(response, 200, listWorkflows());
+      if (!id && method === "POST") {
+        const saved = saveWorkflow({ ...(await readBody(request)), id: undefined });
+        broadcast({ type: "workflows" });
+        return sendJson(response, 201, saved);
+      }
+      if (id && method === "PUT") {
+        const saved = saveWorkflow({ ...(await readBody(request)), id });
+        broadcast({ type: "workflows" });
+        return sendJson(response, 200, saved);
+      }
+      if (id && method === "DELETE") {
+        deleteWorkflow(id);
+        broadcast({ type: "workflows" });
+        return sendJson(response, 200, { ok: true });
+      }
+    } catch (error) {
+      if (error instanceof WorkflowError) throw new HttpError(400, error.message);
+      throw error;
+    }
+    throw new HttpError(404, "Ruta desconocida");
+  }
+  if (parts[1] === "workflow-runs") {
+    if (!parts[2] && method === "GET") return sendJson(response, 200, workflowEngine.list({ sessionId: url.searchParams.get("sessionId") || undefined, workspaceId: url.searchParams.get("workspaceId") || undefined }));
+    if (parts[2] && parts[3] && method === "POST") {
+      try {
+        return sendJson(response, 200, workflowEngine.control(decodeURIComponent(parts[2]), parts[3]));
+      } catch (error) {
+        if (error instanceof WorkflowError) throw new HttpError(400, error.message);
+        throw error;
+      }
+    }
+    throw new HttpError(404, "Ruta desconocida");
+  }
+
   if (parts[1] === "artefactos") {
     if (parts[3] === "publicar") {
       const id = decodeURIComponent(parts[2] ?? "");
@@ -6375,8 +6515,28 @@ const route = async (request, response) => {
   }
 
   // Límites de uso de los planes (Claude y Codex) para la barra de uso de abajo; ?fresco=1 se salta el minuto de cache.
+  if (parts[1] === "claude-accounts") {
+    if (!parts[2] && method === "GET") {
+      const { activeId, entries } = accountEntries();
+      const accounts = await Promise.all(entries.map(async ({ dir, ...entry }) => {
+        let usage = null;
+        if (entry.signedIn) try { usage = await claudeUsage(dir ?? join(homedir(), ".claude")); } catch { usage = { error: "No se pudo consultar el uso" }; }
+        return { ...entry, usage };
+      }));
+      return sendJson(response, 200, { activeId, accounts });
+    }
+    if (!parts[2] && method === "POST") return sendJson(response, 201, createAccount());
+    if (parts[2] && !parts[3] && method === "DELETE") {
+      try { removeAccount(parts[2]); } catch (error) { throw new HttpError(400, error.message); }
+      return sendJson(response, 200, { ok: true });
+    }
+    if (parts[2] === "active" && method === "POST") {
+      try { selectAccount(String((await readBody(request)).id ?? "")); } catch (error) { throw new HttpError(400, error.message); }
+      return sendJson(response, 200, { ok: true });
+    }
+  }
   if (parts[1] === "uso-planes" && !parts[2] && method === "GET") {
-    return sendJson(response, 200, await planUsage({ isFresh: url.searchParams.get("fresco") === "1" }));
+    return sendJson(response, 200, await planUsage({ isFresh: url.searchParams.get("fresco") === "1", claudeDir: selectedAccountDir() ?? profileEnv().CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude") }));
   }
 
   // Fondos animados del modo ausente: los videos de AFK_WALLPAPERS_DIRECTORY (cada subcarpeta es una categoria),
@@ -6813,7 +6973,7 @@ const route = async (request, response) => {
       }
       if (!parts[4] && method === "POST") {
         const { label } = await readBody(request);
-        buildGrafo(workspace, { label: Boolean(label), env: { ...process.env, ...profileEnv() }, onChange: (error) => broadcast({ type: "grafo", workspaceId: workspace.id, ...(error ? { error } : {}) }) });
+        buildGrafo(workspace, { label: Boolean(label), env: { ...process.env, ...profileEnv(), ...selectedAccountEnv() }, onChange: (error) => broadcast({ type: "grafo", workspaceId: workspace.id, ...(error ? { error } : {}) }) });
         return sendJson(response, 202, grafoState(workspace));
       }
     } catch (error) {
@@ -7395,7 +7555,7 @@ const route = async (request, response) => {
   // "Revisar" (Codex's /review): starts a read-only review of the uncommitted changes; the UI polls it by id.
   if (parts[3] === "review" && !parts[4] && method === "POST") {
     const model = workspace.model && workspace.model !== AUTO_MODEL ? workspace.model : readSettings().defaults.model;
-    const review = startReview({ workspace, model, env: { ...process.env, LENS_WORKSPACES: "1", ...contextEnv(), ...profileEnv() }, onChange: (done) => broadcast({ type: "review", workspaceId: workspace.id, review: done }) });
+    const review = startReview({ workspace, model, env: { ...process.env, LENS_WORKSPACES: "1", ...contextEnv(), ...profileEnv(), ...selectedAccountEnv() }, onChange: (done) => broadcast({ type: "review", workspaceId: workspace.id, review: done }) });
     return sendJson(response, 202, review);
   }
   if (parts[3] === "review" && parts[4] && method === "GET") {
@@ -7433,6 +7593,16 @@ const route = async (request, response) => {
     const body = await readBody(request);
     const text = String(body.text ?? "").trim();
     if (!text) throw new HttpError(400, "Escribe algo");
+    if (WORKFLOW_PATTERN.test(text)) {
+      try {
+        const settings = { model: body.model, effort: body.effort, access: body.access, mode: body.mode, autoMode: body.autoMode === true };
+        const firstRun = workflowEngine.start({ workspace, sessionId: body.sessionId || null, text, images: Array.isArray(body.images) ? body.images : [], settings });
+        return sendJson(response, 202, runSnapshot(firstRun));
+      } catch (error) {
+        if (error instanceof WorkflowError) throw new HttpError(400, error.message);
+        throw error;
+      }
+    }
     const liveRun = startRun({
       workspace,
       sessionId: body.sessionId || null,
@@ -7444,6 +7614,7 @@ const route = async (request, response) => {
       mode: body.mode,
       autoMode: body.autoMode === true,
     });
+    workflowEngine.onUserMessage(liveRun);
     return sendJson(response, 202, runSnapshot(liveRun));
   }
 

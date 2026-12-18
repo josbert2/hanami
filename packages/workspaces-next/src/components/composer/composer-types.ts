@@ -84,6 +84,12 @@ export interface MenuRow {
   // Bots: su mascota sobre su color.
   image?: string;
   color?: string;
+  /** A design collection (/dashboard-ui…): its name lights up in colours. */
+  coleccion?: boolean;
+  /** Lo que se buscó, para resaltarlo en el nombre y la descripción. */
+  terms?: string[];
+  /** Título de sección que va arriba de esta fila (Recientes / Todos). */
+  section?: string;
 }
 
 export interface MenuToken {

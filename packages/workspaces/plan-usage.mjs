@@ -18,8 +18,8 @@ const readJson = (path) => {
 
 const isoToMs = (value) => (value ? Date.parse(value) || null : null);
 
-const claudeUsage = async () => {
-  const token = readJson(join(homedir(), ".claude", ".credentials.json"))?.claudeAiOauth?.accessToken;
+export const claudeUsage = async (dir = join(homedir(), ".claude")) => {
+  const token = readJson(join(dir, ".credentials.json"))?.claudeAiOauth?.accessToken;
   if (!token) return null;
   const answer = await fetch("https://api.anthropic.com/api/oauth/usage", {
     headers: { authorization: `Bearer ${token}`, "anthropic-beta": "oauth-2025-04-20" },
@@ -59,21 +59,18 @@ const settle = async (read) => {
 };
 
 // La cuenta con la que entró Claude Code (~/.claude.json), para el sobre de la barra.
-const claudeAccount = () => {
-  const account = readJson(join(homedir(), ".claude.json"))?.oauthAccount;
+const claudeAccount = (dir) => {
+  const account = readJson(dir === join(homedir(), ".claude") ? join(homedir(), ".claude.json") : join(dir, ".claude.json"))?.oauthAccount;
   return account?.emailAddress ? { email: account.emailAddress, name: account.displayName ?? "", plan: account.planDisplayName ?? "", organization: account.organizationName ?? "" } : null;
 };
 
-export const planUsage = async ({ isFresh = false } = {}) => {
-  if (!isFresh && cache.value && Date.now() - cache.at < CACHE_MS) return cache.value;
-  if (cache.running) return cache.running;
-  cache.running = (async () => {
-    const [claude, codex] = await Promise.all([settle(claudeUsage), settle(codexUsage)]);
-    cache.value = { at: Date.now(), claude, codex, account: claudeAccount() };
+export const planUsage = async ({ isFresh = false, claudeDir = join(homedir(), ".claude") } = {}) => {
+  if (!isFresh && cache.value && cache.dir === claudeDir && Date.now() - cache.at < CACHE_MS) return cache.value;
+  return (async () => {
+    const [claude, codex] = await Promise.all([settle(() => claudeUsage(claudeDir)), settle(codexUsage)]);
+    cache.value = { at: Date.now(), claude, codex, account: claudeAccount(claudeDir) };
+    cache.dir = claudeDir;
     cache.at = Date.now();
     return cache.value;
-  })().finally(() => {
-    cache.running = null;
-  });
-  return cache.running;
+  })();
 };

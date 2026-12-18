@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { ColourfulText } from "../ui/colourful-text/colourful-text";
 import { AgentAvatarCanvas } from "./agent-avatar-canvas";
 import { MENU_ICONS } from "./composer-icons";
 import type { MenuRow } from "./composer-types";
-import type { ComposerMenuState } from "./use-composer-menu";
+import { type ComposerMenuState, fold } from "./use-composer-menu";
+import "./composer-menu.css";
 
 interface ComposerMenuProps {
   menu: ComposerMenuState;
@@ -34,7 +36,12 @@ export const ComposerMenu = ({ menu, onPick, onHover, onLeave }: ComposerMenuPro
         <>
           <span className="menu-glide" aria-hidden="true" style={glide ? { top: `${glide.top}px`, height: `${glide.height}px`, opacity: menu.isEngaged ? "1" : "0" } : undefined}></span>
           {menu.rows.length ? (
-            menu.rows.map((row, rowIndex) => (
+            menu.rows.map((row, rowIndex) => [
+              row.section ? (
+                <div key={`section:${row.section}`} className="menu-section" role="presentation">
+                  {row.section}
+                </div>
+              ) : null,
               <button
                 type="button"
                 key={`${row.kind}:${row.insert ?? row.name}`}
@@ -49,11 +56,13 @@ export const ComposerMenu = ({ menu, onPick, onHover, onLeave }: ComposerMenuPro
                 onMouseOver={() => onHover(rowIndex)}
               >
                 <span className="menu-icon">{row.image ? <img className="menu-bot" src={row.image} alt="" style={{ background: row.color ?? "#262626" }} /> : row.avatar ? <AgentAvatarCanvas avatar={row.avatar} /> : row.icon ? MENU_ICONS[row.icon] : null}</span>
-                <span className="slash-name">{row.name}</span>
-                <span className="slash-description">{row.description ?? ""}</span>
+                <span className="slash-name">{row.coleccion ? <ColourfulText text={row.name} /> : <Highlight text={row.name} terms={row.terms} />}</span>
+                <span className="slash-description">
+                  <Highlight text={row.description ?? ""} terms={row.terms} />
+                </span>
                 {row.tag ? <span className="slash-source">{row.tag}</span> : null}
-              </button>
-            ))
+              </button>,
+            ])
           ) : (
             <div className="menu-empty">Nada coincide con “{menu.query}”</div>
           )}
@@ -62,4 +71,24 @@ export const ComposerMenu = ({ menu, onPick, onHover, onLeave }: ComposerMenuPro
       ) : null}
     </div>
   );
+};
+
+// Marca lo que se buscó. Compara sin tildes; como quitarlas no cambia el largo, los índices sirven en el texto original.
+const Highlight = ({ text, terms }: { text: string; terms?: string[] }) => {
+  if (!terms?.length || !text) return <>{text}</>;
+  const folded = fold(text);
+  if (folded.length !== text.length) return <>{text}</>;
+  const marks: boolean[] = Array.from({ length: text.length }, () => false);
+  for (const term of terms) {
+    for (let from = folded.indexOf(term); from !== -1; from = folded.indexOf(term, from + term.length)) {
+      for (let index = from; index < from + term.length; index++) marks[index] = true;
+    }
+  }
+  const parts: { text: string; isMark: boolean }[] = [];
+  for (let index = 0; index < text.length; index++) {
+    const last = parts[parts.length - 1];
+    if (last && last.isMark === marks[index]) last.text += text[index];
+    else parts.push({ text: text[index] ?? "", isMark: Boolean(marks[index]) });
+  }
+  return <>{parts.map((part, index) => (part.isMark ? <mark key={index} className="menu-mark">{part.text}</mark> : part.text))}</>;
 };

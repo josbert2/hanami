@@ -9,10 +9,10 @@ const JUST_DONE_SWEEP_MS = 1800;
 // The tab you are on when it finishes shows the green check and its timer ring this long, then goes back to normal.
 const ACTIVE_DONE_MS = 10_000;
 import { useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
-import type { Permission, Run, Workspace } from "@/api/types";
+import type { Permission, Run, Session, Workspace } from "@/api/types";
 import { useProfileOwnership } from "@/hooks/use-profile-ownership";
 import { NEW_SESSION_ACTION_ID, NEW_SESSION_DEFAULT_BINDING } from "@/components/shell/use-new-session-shortcut";
 import { bindingLabel } from "@/components/side-panel/utils/binding-label";
@@ -139,6 +139,7 @@ const saveUnreadSince = (value: Record<string, number>) => {
 
 export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, permissions, hasViewRun, onNewSession }: SessionTabsProps) => {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const stripRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
   const tabRefs = useRef(new Map<string, HTMLDivElement>());
@@ -189,7 +190,10 @@ export const SessionTabs = ({ workspaces, workspaceId, sessionId, title, runs, p
       notify({ kind: "error", title: "No pude cambiar el nombre", body: error.message });
       return false;
     });
-    if (saved) rememberTab({ workspaceId: tab.workspaceId, sessionId: tab.sessionId, title: next });
+    if (saved) {
+      queryClient.setQueryData<Session[]>(sessionsQuery(tab.workspaceId).queryKey, (sessions) => sessions?.map((session) => session.sessionId === tab.sessionId ? { ...session, title: next } : session));
+      rememberTab({ workspaceId: tab.workspaceId, sessionId: tab.sessionId, title: next });
+    }
   };
   // How many tabs the last close took off: the undo in the notice brings them all back.
   const undoCountRef = useRef(1);

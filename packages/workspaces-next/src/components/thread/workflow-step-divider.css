@@ -1,0 +1,26 @@
+/* Un paso de workflow en el hilo: una línea entre dos filetes, con el color del workflow en el icono. */
+.wf-divider { --hue: 255 128 181; display: grid; justify-items: center; gap: 8px; margin: 22px 0 10px; }
+.wf-divider-row {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; height: 30px; padding: 0 12px 0 5px;
+  border: 1px solid rgb(255 255 255 / 0.08); border-radius: 999px; background: linear-gradient(180deg, #1c1c1f, #151517);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06); color: rgb(245 245 244 / 0.62); font: 12px/1 Inter, system-ui, sans-serif; cursor: pointer;
+  transition: border-color 150ms ease-out;
+}
+.wf-divider-row:hover { border-color: rgb(255 255 255 / 0.16); }
+.wf-divider-row:focus-visible { outline: 2px solid rgb(var(--hue)); outline-offset: 2px; }
+/* Los filetes a cada lado, que se desvanecen hacia afuera. */
+.wf-divider-row::before, .wf-divider-row::after { content: ""; position: absolute; top: 50%; width: 72px; height: 1px; }
+.wf-divider-row::before { right: calc(100% + 10px); background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.12)); }
+.wf-divider-row::after { left: calc(100% + 10px); background: linear-gradient(90deg, rgb(255 255 255 / 0.12), transparent); }
+.wf-divider-glyph { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: rgb(var(--hue) / 0.14); color: rgb(var(--hue)); }
+.wf-divider-name { flex: none; color: rgb(var(--hue)); font-weight: 600; }
+.wf-divider-count { flex: none; color: rgb(245 245 244 / 0.42); font-variant-numeric: tabular-nums; }
+.wf-divider-label { overflow: hidden; color: #f5f5f4; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.wf-divider-chev { flex: none; color: rgb(245 245 244 / 0.42); font-size: 14px; transition: transform 200ms ease-out; }
+.wf-divider-row[aria-expanded="true"] .wf-divider-chev { transform: rotate(90deg); }
+.wf-divider-body {
+  max-width: min(620px, 100%); margin: 0; padding: 12px 14px; border: 1px solid rgb(255 255 255 / 0.06); border-radius: 14px; background: rgb(0 0 0 / 0.25);
+  color: rgb(245 245 244 / 0.62); font: 12px/1.55 Inter, system-ui, sans-serif; white-space: pre-wrap; text-wrap: pretty;
+}
+@media (prefers-reduced-motion: no-preference) { .wf-divider { animation: wf-divider-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both; } }
+@keyframes wf-divider-in { from { opacity: 0; transform: translateY(4px); } }

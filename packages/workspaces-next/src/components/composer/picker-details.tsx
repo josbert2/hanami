@@ -12,6 +12,14 @@ const CLAUDE_MARK = (
   </PickerSvg>
 );
 
+// Codex (OpenAI): the hexagonal knot, drawn with lines like the rest.
+const CODEX_MARK = (
+  <PickerSvg>
+    <path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"></path>
+    <path d="M9 10l-2 2 2 2M12.5 14H16"></path>
+  </PickerSvg>
+);
+
 const GAUGE_ICON = (
   <PickerSvg>
     <path d="m12 14 4-4"></path>
@@ -23,7 +31,13 @@ const PICKER_DETAILS: Record<ComposerSettingKey, Record<string, PickerDetail>> =
   model: {
     auto: { icon: CLAUDE_MARK, description: "Haiku para rutina, Sonnet para preguntas, Opus para el resto" },
     "claude-opus-5-5": { icon: CLAUDE_MARK, description: "El más capaz, para trabajo difícil" },
-    "claude-fable-5-1": { icon: CLAUDE_MARK },
+    "claude-fable-5-1": { icon: CLAUDE_MARK, description: "El más nuevo de Anthropic" },
+    "codex:gpt-6.1-terra": { icon: CODEX_MARK, description: "Eficiente, muy bueno con imágenes y usando el computador" },
+    "codex:gpt-6.1-sol": { icon: CODEX_MARK, description: "Generación anterior, para código y el día a día" },
+    "codex:gpt-6-astra": { icon: CODEX_MARK, description: "Generación anterior, para código complejo y trabajo pesado" },
+    "codex:gpt-6-sol": { icon: CODEX_MARK, description: "Modelo antiguo, para código y el día a día" },
+    "codex:gpt-6-luna": { icon: CODEX_MARK, description: "Rápido y económico, para tareas fáciles" },
+    "codex:gpt-5.6-luna": { icon: CODEX_MARK, description: "Antiguo y rápido, para tareas simples" },
     "claude-sonnet-5-5": { icon: CLAUDE_MARK, description: "Rápido y capaz para el día a día" },
     "claude-haiku-4-5": { icon: CLAUDE_MARK, description: "El más rápido y económico" },
   },
@@ -137,6 +151,6 @@ const PICKER_DETAILS: Record<ComposerSettingKey, Record<string, PickerDetail>> =
 };
 
 export const describePickerOption = (kind: ComposerSettingKey, value: string): PickerDetail => {
-  const detail = PICKER_DETAILS[kind][value] ?? {};
+  const detail = PICKER_DETAILS[kind][value] ?? (kind === "model" && value.startsWith("codex:") ? { icon: CODEX_MARK } : {});
   return kind === "effort" ? { ...detail, icon: GAUGE_ICON, menuIcon: false } : detail;
 };

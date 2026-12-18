@@ -1,0 +1,5 @@
+.coleccion-activa { display: flex; align-items: baseline; gap: 8px; padding: 12px 16px 0; font-size: 13px; line-height: 21px; animation: coleccion-entra 260ms cubic-bezier(.2, .8, .2, 1); }
+.coleccion-activa .colourful-text { font-weight: 700; }
+.coleccion-activa > span:last-child { color: var(--dim); font-size: 12px; }
+@keyframes coleccion-entra { from { opacity: 0; transform: translateY(3px); filter: blur(3px); } }
+@media (prefers-reduced-motion: reduce) { .coleccion-activa { animation: none; } }

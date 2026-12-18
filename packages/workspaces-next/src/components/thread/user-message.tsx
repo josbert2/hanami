@@ -4,6 +4,7 @@ import { AnnotationIcon, BoardIcon, ChipFileIcon, ChipReferenceIcon, ChipTermina
 import type { Checkpoint, TextItem } from "./thread-types";
 import { useEnterClass } from "./use-enter-class";
 import { parseUserMessage } from "./utils/parse-user-message";
+import { WORKFLOW_STEP, WorkflowStepDivider } from "./workflow-step-divider";
 
 const UUID_PREFIX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
@@ -55,6 +56,8 @@ const withCommand = (text: string) => {
 
 export const UserMessage = memo(({ item, sentImages, imageBase, checkpoint, isOpen, onToggleOpen, onRewind, onFork, onOpenBoard }: UserMessageProps) => {
   const { enterClass, onAnimationEnd } = useEnterClass(item.id);
+  const workflowStep = WORKFLOW_STEP.exec(item.text);
+  if (workflowStep) return <WorkflowStepDivider match={workflowStep} text={item.text} />;
   const parsed = parseUserMessage(item.text);
   const images = imagesOf(item, parsed.imageCount, sentImages, imageBase);
   const isLong = parsed.text.length > LONG_MESSAGE_CHARS || parsed.text.split("\n").length > LONG_MESSAGE_LINES;

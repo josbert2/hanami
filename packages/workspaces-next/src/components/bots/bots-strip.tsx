@@ -7,6 +7,7 @@ import { sessionsQuery, workspacesQuery } from "@/api/queries";
 import { confirmAction } from "@/components/dialogs/confirm-dialog";
 import { EspacioLink } from "@/components/sidebar/espacio-link";
 import { ArtefactosLink } from "@/components/sidebar/artefactos-link";
+import { WorkflowsLink } from "@/components/sidebar/workflows-link";
 import { KbLink } from "@/components/sidebar/kb-link";
 import { TeamsSidebar } from "./teams/teams-sidebar";
 import { ProyectosLink } from "@/components/sidebar/proyectos-link";
@@ -21,7 +22,7 @@ import { relativeTime } from "@/utils/relative-time";
 import type { BotMenuAnchor } from "./bot-context-menu";
 import { BotGroupDialog, GroupFaces } from "./bot-group-dialog";
 import { AddIcon as PlusIcon, ArchiveIcon, BotIcon, CategoryIcon, ChatIcon, ChevronIcon, DocumentIcon, GroupIcon, HomeChatIcon, ListViewIcon, MoonIcon, PauseIcon, SettingsLinesIcon, TrashIcon } from "./bot-icons";
-import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botsQuery, openBotPanel, useBotCreateRequest } from "./bots-query";
+import { type Bot, BOT_DEFAULT_COLOR, type BotGroup, botGroupsQuery, botsQuery, useBotCreateRequest } from "./bots-query";
 import { type BotsSort, useBotsViewStore } from "./bots-view-store";
 import { useDragOrder } from "./use-drag-order";
 import type { BotDraft } from "./bot-templates";
@@ -316,17 +317,15 @@ export const BotsStrip = () => {
   };
   const open = useMutation({
     mutationFn: (botId: string) => apiRequest<{ workspaceId: string }>(`/bots/${botId}/abrir`, { method: "POST" }),
-    onSuccess: ({ workspaceId }, botId) => {
+    onSuccess: ({ workspaceId }) => {
       const sessionId = openChatOf(workspaceId);
       if (sessionId) void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId, sessionId } });
       else void goTo(workspaceId);
-      openBotPanel(botId);
     },
   });
   const openSession = (bot: Bot, session: Session) => {
     if (!bot.workspaceId) return;
     void navigate({ to: "/w/$workspaceId/s/$sessionId", params: { workspaceId: bot.workspaceId, sessionId: session.sessionId } });
-    openBotPanel(bot.id);
   };
   const waiting = all.filter((bot) => bot.state === "wait" || liveOf(runs, bot)?.state === "approval").length;
   const stateOf = (bot: Bot) => {
@@ -490,6 +489,7 @@ export const BotsStrip = () => {
       <EspacioLink />
       <KbLink />
       <ArtefactosLink />
+      <WorkflowsLink />
       <ProyectosLink />
       <div className="bots-strip-label is-workspaces">
         <span>Workspaces</span>

@@ -14,7 +14,7 @@
 .sidebar-proyectos-pinned span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar.has-nav[data-mini] .sidebar-proyectos-pinned { display: none; }
 /* «Espacio» va pegado arriba de «Proyectos». */
-.sidebar-proyectos:is(.is-espacio, .is-kb, .is-artefactos) { margin-bottom: 0; }
+.sidebar-proyectos:is(.is-espacio, .is-kb, .is-artefactos, .is-workflows) { margin-bottom: 0; }
 /* Espacio, Conocimiento y Proyectos como un solo bloque compacto: filas de 28px a 2px una de otra, sin caja en reposo
    (fondo solo al pasar y en lo activo). La barra es un flex con gap de 14px (.sidebar en workspaces/ui/styles.css);
    entre estas filas se descuenta con margen negativo. Los fijados quedan a 2px de «Proyectos». */

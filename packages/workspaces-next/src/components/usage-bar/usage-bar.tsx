@@ -3,6 +3,7 @@ import { useState } from "react";
 import { apiRequest } from "@/api/client";
 import { ClaudeAsterisk } from "@/components/thread/session-tab-parts";
 import { CodexIcon } from "@/components/thread/session-tab-menu-icons";
+import { ClaudeAccountPicker } from "./claude-account-picker";
 import { LofiPlayer } from "./lofi-player";
 import { PizarraButton } from "./pizarra-button";
 import { UsageStripStatus } from "./usage-strip-status";
@@ -106,7 +107,7 @@ export const UsageBar = () => {
       <span className="usage-strip-title">Usado</span>
       {usage.data ? (
         <>
-          <ProviderGroup name="Claude" icon={<ClaudeAsterisk />} usage={usage.data.claude} />
+          <><ClaudeAccountPicker /><ProviderGroup name="Claude" icon={<ClaudeAsterisk />} usage={usage.data.claude} /></>
           <ProviderGroup name="Codex" icon={<CodexIcon />} usage={usage.data.codex} />
         </>
       ) : (

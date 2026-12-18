@@ -76,7 +76,10 @@ const agentTriggerNote = (typedText: string, agents: LibraryAgent[], attachments
 export const composeMessageText = (typedText: string, attachments: ComposerAttachment[], agents: LibraryAgent[]) => {
   const quotes = attachments.filter((attachment): attachment is QuoteAttachment => attachment.kind === "quote").map(quoteText);
   const pasted = attachments.flatMap((attachment) => (attachment.kind === "paste" ? [attachment.text] : []));
-  const text = [...quotes, typedText.trim(), ...pasted, referencesNote(attachments), agentCallNote(typedText, agents), agentTriggerNote(typedText, agents, attachments)].filter(Boolean).join("\n\n");
+  // A workflow's steps already name their agent or skill. The guessed-agent note would ride along in the task, so every
+  // step would stop to ask «¿Qué agente uso?».
+  const isWorkflowCommand = /^\s*\/workflow:/i.test(typedText);
+  const text = [...quotes, typedText.trim(), ...pasted, referencesNote(attachments), agentCallNote(typedText, agents), isWorkflowCommand ? "" : agentTriggerNote(typedText, agents, attachments)].filter(Boolean).join("\n\n");
   const files = fileAttachments(attachments);
   const byPath = files.filter((attachment) => !attachment.isImage && attachment.path);
   const origins = files.filter((attachment) => attachment.source);

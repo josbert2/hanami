@@ -3,6 +3,7 @@
 // its login; everything else (sessions, settings, CLAUDE.md, agents, skills, hooks…) is linked to ~/.claude, so the
 // same projects and history are visible from every profile. Runs use the account of the active profile.
 import { randomUUID } from "node:crypto";
+import { selectedAccountDir } from "./claude-accounts.mjs";
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -62,8 +63,8 @@ export const activeProfile = () => {
 };
 // The env a run needs for the active profile's account.
 export const profileEnv = () => {
-  const profile = activeProfile();
-  return profile?.configDir ? { CLAUDE_CONFIG_DIR: profile.configDir } : {};
+  const directory = selectedAccountDir() ?? activeProfile()?.configDir;
+  return directory ? { CLAUDE_CONFIG_DIR: directory } : {};
 };
 
 export const prepareAccountDir = (directory) => {

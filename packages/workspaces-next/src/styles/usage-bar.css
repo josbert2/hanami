@@ -44,3 +44,52 @@ button.usage-strip-item:hover { background: rgba(255, 255, 255, 0.08); color: #f
 .usage-strip-account-card small { color: rgba(245, 245, 244, 0.45); font-size: 10.5px; }
 .usage-strip-account-card b { color: #f5f5f4; font-weight: 500; font-size: 12px; }
 .usage-strip-account-card span { color: rgba(245, 245, 244, 0.55); }
+.claude-accounts { position: relative; }
+.claude-accounts-trigger { display: flex; align-items: center; gap: 5px; border: 0; padding: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.claude-accounts-trigger svg { width: 14px; height: 14px; fill: #d97757; }
+.claude-accounts-trigger:hover { color: var(--ink); }
+.claude-accounts-menu { position: absolute; bottom: calc(100% + 12px); left: 0; width: min(380px, 90vw); max-height: min(600px, 80vh); overflow: auto; padding: 16px; border: 1px solid var(--border, #414141); border-radius: 12px; background: var(--surface, #1b1b1b); color: var(--ink, #f5f5f4); box-shadow: 0 12px 32px #0007; font-size: 13px; line-height: 1.5; }
+.claude-accounts-menu header { display: flex; justify-content: space-between; align-items: center; }
+.claude-accounts-menu header button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 20px; }
+.claude-accounts-menu p, .claude-account-row small, .claude-accounts-login span { color: var(--dim, #aaa); font-size: 12px; }
+.claude-account-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border, #414141); }
+.claude-account-row div { display: grid; gap: 3px; min-width: 0; }
+.claude-account-row b { overflow: hidden; text-overflow: ellipsis; }
+.claude-account-row button, .claude-accounts-add, .claude-accounts-login button { border: 1px solid var(--border, #555); border-radius: 6px; padding: 6px 9px; color: inherit; background: transparent; font: inherit; cursor: pointer; }
+.claude-accounts-menu button:disabled { opacity: .5; cursor: default; }
+.claude-accounts-add { margin-top: 12px; }
+.claude-accounts-login { display: grid; gap: 8px; padding-top: 12px; }
+.claude-accounts-login code { overflow-wrap: anywhere; user-select: text; font-size: 11px; }
+.claude-account-row .claude-account-main { display: grid; width: 100%; gap: 10px; }
+.claude-account-row .claude-account-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.claude-account-heading b { font-weight: 600; }
+.claude-account-row .claude-account-meters { display: grid; gap: 10px; }
+.claude-account-row .claude-account-meter { display: grid; gap: 5px; }
+.claude-account-row .claude-account-meter-label { display: flex; justify-content: space-between; color: var(--dim, #aaa); font-size: 11px; }
+.claude-account-meter-label strong { color: var(--ink, #f5f5f4); font-size: 11px; font-weight: 600; }
+.claude-account-row .claude-account-meter-track { display: block; height: 6px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--ink, #fff) 10%, transparent); }
+.claude-account-meter-track i { display: block; height: 100%; border-radius: inherit; background: var(--accent, #c6f432); transition: width .25s ease; }
+.claude-account-meter-track[data-level="warn"] i { background: var(--warning, #e9bd78); }
+.claude-account-meter-track[data-level="danger"] i { background: var(--danger, #f87171); }
+@media (prefers-reduced-motion: reduce) { .claude-account-meter-track i { transition: none; } }
+/* Selector de cuentas: tarjetas y jerarquía de la propuesta elegida. */
+.claude-accounts-menu { padding: 20px; border-radius: 15px; }
+.claude-accounts-menu .claude-accounts-header { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 24px; }
+.claude-accounts-brand { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 10px; background: color-mix(in srgb, var(--accent, #d6b8a9) 13%, transparent); color: var(--accent, #d6b8a9); }
+.claude-accounts-brand svg { width: 19px; height: 19px; fill: currentColor; }
+.claude-accounts-heading { display: grid; gap: 2px; flex: 1; }
+.claude-accounts-heading strong { font-size: 14px; font-weight: 600; }
+.claude-accounts-heading small, .claude-account-identity small { color: var(--dim, #aaa); font-size: 11px; }
+.claude-accounts-menu .claude-accounts-caption { margin-bottom: 10px; color: var(--dim, #aaa); font-size: 10px; font-weight: 700; letter-spacing: .1em; }
+.claude-account-row { margin-bottom: 8px; padding: 14px; border: 1px solid color-mix(in srgb, var(--ink, #fff) 7%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--ink, #fff) 3%, transparent); }
+.claude-account-row[data-active] { border-color: color-mix(in srgb, var(--accent, #d6b8a9) 20%, transparent); background: color-mix(in srgb, var(--accent, #d6b8a9) 4%, transparent); }
+.claude-account-row .claude-account-heading { justify-content: initial; gap: 10px; }
+.claude-account-avatar { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: color-mix(in srgb, var(--accent, #d6b8a9) 14%, transparent); color: var(--accent, #d6b8a9); font-size: 11px; font-weight: 600; }
+.claude-account-row .claude-account-identity { display: grid; flex: 1; min-width: 0; gap: 1px; }
+.claude-account-active { display: inline-flex; align-items: center; gap: 6px; color: var(--success, #a9d0b3); font-size: 10px; font-weight: 600; white-space: nowrap; }
+.claude-account-active::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.claude-accounts-menu .claude-accounts-add { display: flex; align-items: center; gap: 9px; width: 100%; margin-top: 14px; padding: 8px 0; border: 0; color: var(--ink, #eee); text-align: left; }
+.claude-accounts-add span { display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--border, #555); border-radius: 7px; font-size: 17px; line-height: 1; }
+.claude-accounts-menu .claude-accounts-note { margin: 8px 0 0; font-size: 10.5px; }
+.claude-account-row .claude-account-remove { justify-self: start; padding: 2px 0; border: 0; color: var(--dim, #aaa); font-size: 11px; }
+.claude-account-row .claude-account-remove:hover { color: var(--ink, #eee); text-decoration: underline; }

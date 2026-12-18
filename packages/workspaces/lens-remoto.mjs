@@ -74,10 +74,13 @@ const whoIs = (request, config) => {
   return given ? (valid.find((entry) => sameSecret(given, entry.token)) ?? null) : null;
 };
 
+// "agentation": { "url", "token" } in lens-remoto.json sends the changes to another Agentation (a server's, behind a bearer
+// token) instead of this PC's, so that server's Claude picks them up.
 const agentation = async (path, init = {}) => {
-  const response = await fetch(`${AGENTATION}${path}`, {
+  const remote = readConfig()?.agentation;
+  const response = await fetch(`${remote?.url ?? AGENTATION}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init.headers },
+    headers: { "Content-Type": "application/json", ...(remote?.token ? { Authorization: `Bearer ${remote.token}` } : {}), ...init.headers },
     signal: AbortSignal.timeout(AGENTATION_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`Agentation respondió ${response.status} en ${path}`);
